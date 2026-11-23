@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Title from "../components/Title";
 
 // ==========================================
-// API CONFIGURATION
+// API CONFIGURATION 
 // ==========================================
 
 const API_URL = (
