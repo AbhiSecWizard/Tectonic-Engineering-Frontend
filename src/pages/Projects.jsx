@@ -1,8 +1,11 @@
 import { Link } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FaBuilding,
+  FaChevronLeft,
+  FaChevronRight,
   FaEnvelope,
+  FaEye,
   FaHome,
   FaIndustry,
   FaMapMarkerAlt,
@@ -14,8 +17,6 @@ import {
   FaTrain,
 } from "react-icons/fa";
 
-import Title from "../components/Title";
-
 // ==========================================
 // CONFIGURATION
 // ==========================================
@@ -26,7 +27,11 @@ const API_URL = (
 
 const PROJECT_API = `${API_URL}/api/projects/website`;
 
-const PAGE_SIZE = 9;
+// 12 divides evenly into 2, 3 and 4 columns, so the last row is never ragged.
+const PAGE_SIZE = 12;
+
+// Popup open/close animation length (ms). Keep in sync with duration-300 below.
+const MODAL_ANIMATION_MS = 280;
 
 // Keep these aligned with your backend project categories.
 const categories = [
@@ -106,6 +111,18 @@ const getSpecs = (specs) => {
   return [];
 };
 
+// Cover image first, then the rest, without duplicates.
+const getGalleryUrls = (coverImage, images) => {
+  const urls = [];
+
+  [coverImage, ...(Array.isArray(images) ? images : [])].forEach((image) => {
+    const src = getImageUrl(image);
+    if (src && !urls.includes(src)) urls.push(src);
+  });
+
+  return urls;
+};
+
 // ==========================================
 // PROJECT IMAGE
 // ==========================================
@@ -122,7 +139,7 @@ const ProjectImage = ({ src, alt, category }) => {
   if (!src || failed) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-background text-primary/30">
-        <Icon className="size-14" aria-hidden="true" />
+        <Icon className="size-12" aria-hidden="true" />
       </div>
     );
   }
@@ -133,17 +150,93 @@ const ProjectImage = ({ src, alt, category }) => {
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
     />
   );
 };
 
 // ==========================================
-// PROJECT CARD
+// PROJECT CARD (compact — opens popup)
 // ==========================================
 
+const ProjectCard = ({ project, onOpen }) => {
+  const { _id, name, category, location, status, coverImage } = project;
 
-const ProjectCard = ({ project, onImageClick }) => {
+  const image = getImageUrl(coverImage);
+  const projectLocation = getLocation(location);
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(_id)}
+      aria-label={`View details of ${name}`}
+      className={`group flex w-full cursor-pointer flex-col overflow-hidden border border-border bg-surface text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${focusRing}`}
+    >
+      {/* IMAGE */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-background">
+        <ProjectImage src={image} alt="" category={category} />
+
+        {category && (
+          <span className="absolute top-2 left-2 max-w-[80%] truncate bg-surface px-2 py-1 text-[11px] font-semibold text-primary">
+            {category}
+          </span>
+        )}
+
+        {status && (
+          <span className="absolute top-2 right-2 hidden bg-secondary px-2 py-1 text-[11px] font-semibold text-footer sm:block">
+            {status}
+          </span>
+        )}
+
+        {/* HOVER HINT */}
+        <div className="absolute inset-0 flex items-center justify-center bg-footer/50 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="flex items-center gap-2 bg-surface px-3 py-2 text-xs font-semibold text-primary">
+            <FaEye className="size-3.5" aria-hidden="true" />
+            View details
+          </span>
+        </div>
+      </div>
+
+      {/* CONTENT */}
+      <div className="p-3">
+        <h3 className="line-clamp-1 text-sm font-semibold text-heading">
+          {name}
+        </h3>
+
+        {projectLocation && (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+            <FaMapMarkerAlt
+              className="size-3 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span className="truncate">{projectLocation}</span>
+          </p>
+        )}
+      </div>
+    </button>
+  );
+};
+
+// ==========================================
+// LOADING SKELETON
+// ==========================================
+
+const ProjectSkeleton = () => (
+  <div className="overflow-hidden border border-border bg-surface">
+    <div className="aspect-[4/3] animate-pulse bg-border" />
+
+    <div className="space-y-2 p-3">
+      <div className="h-4 w-3/4 animate-pulse bg-border" />
+      <div className="h-3 w-1/2 animate-pulse bg-border" />
+    </div>
+  </div>
+);
+
+// ==========================================
+// PROJECT DETAILS (content inside popup)
+// ==========================================
+
+const ProjectDetails = ({ project, titleId }) => {
   const {
     _id,
     name,
@@ -155,79 +248,126 @@ const ProjectCard = ({ project, onImageClick }) => {
     services,
     status,
     coverImage,
+    images,
   } = project;
 
-  const image = getImageUrl(coverImage);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [entered, setEntered] = useState(false);
+
+  // Soft fade/slide-in every time a project's details appear.
+  useEffect(() => {
+    const timer = setTimeout(() => setEntered(true), 20);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const gallery = useMemo(
+    () => getGalleryUrls(coverImage, images),
+    [coverImage, images]
+  );
+
   const projectLocation = getLocation(location);
   const projectSpecs = getSpecs(specs);
+  const hasServices = Array.isArray(services) && services.length > 0;
+
+  const enquirySubject = encodeURIComponent(`Enquiry: ${name}`);
 
   return (
-   <Link to={`/projects/${project._id}`}>
-    <article className="group flex flex-col overflow-hidden border border-border bg-surface transition-shadow duration-300 hover:shadow-lg">
-
-      {/* IMAGE */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-background">
-        <button
-          type="button"
-          onClick={() =>
-            image &&
-            onImageClick({
-              src: image,
-              alt: name,
-            })
-          }
-          disabled={!image}
-          className="block h-full w-full"
-        >
+    <div className="lg:grid lg:grid-cols-2">
+      {/* GALLERY */}
+      <div
+        className={`bg-background p-4 transition-opacity duration-500 motion-reduce:transition-none lg:p-6 ${
+          entered ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        <div className="aspect-[4/3] overflow-hidden bg-surface">
           <ProjectImage
-            src={image}
+            key={gallery[activeIndex] || "empty"}
+            src={gallery[activeIndex]}
             alt={name}
             category={category}
           />
-        </button>
+        </div>
 
-        {category && (
-          <span className="absolute top-3 left-3 bg-surface px-3 py-1.5 text-xs font-semibold text-primary">
-            {category}
-          </span>
-        )}
-
-        {status && (
-          <span className="absolute top-3 right-3 bg-secondary px-3 py-1.5 text-xs font-semibold text-footer">
-            {status}
-          </span>
+        {gallery.length > 1 && (
+          <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {gallery.map((src, index) => (
+              <li key={src} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveIndex(index)}
+                  aria-label={`Show photo ${index + 1} of ${gallery.length}`}
+                  aria-current={index === activeIndex}
+                  className={`block size-16 cursor-pointer overflow-hidden border-2 transition-opacity sm:size-20 ${focusRing} ${
+                    index === activeIndex
+                      ? "border-primary opacity-100"
+                      : "border-transparent opacity-60 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={src}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
-      {/* CONTENT */}
-      <div className="flex flex-1 flex-col p-6">
+      {/* INFO */}
+      <div
+        className={`p-5 transition-all duration-500 delay-75 motion-reduce:transition-none lg:p-8 ${
+          entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+        }`}
+      >
+        <div className="flex flex-wrap gap-2">
+          {category && (
+            <span className="bg-background px-3 py-1 text-xs font-semibold text-primary">
+              {category}
+            </span>
+          )}
 
-        <h3 className="text-lg font-semibold text-heading">
+          {status && (
+            <span className="bg-secondary px-3 py-1 text-xs font-semibold text-footer">
+              {status}
+            </span>
+          )}
+        </div>
+
+        <h2
+          id={titleId}
+          className="mt-4 text-2xl font-bold text-heading sm:text-3xl"
+        >
           {name}
-        </h3>
-
-        {projectLocation && (
-          <p className="mt-2 flex items-center gap-2 text-sm text-muted">
-            <FaMapMarkerAlt className="size-3.5 text-primary" />
-            {projectLocation}
-          </p>
-        )}
+        </h2>
 
         {structureType && (
-          <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-secondary">
+          <p className="mt-2 text-sm font-semibold text-secondary">
             {structureType}
           </p>
         )}
 
+        {projectLocation && (
+          <p className="mt-3 flex items-start gap-2 text-sm text-muted">
+            <FaMapMarkerAlt
+              className="mt-0.5 size-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            {projectLocation}
+          </p>
+        )}
+
         {description && (
-          <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-body">
+          <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-body">
             {description}
           </p>
         )}
 
         {projectSpecs.length > 0 && (
-          <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4">
-            {projectSpecs.slice(0, 4).map(({ label, value }) => (
+          <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-5">
+            {projectSpecs.map(({ label, value }) => (
               <div key={label}>
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="text-sm font-semibold text-heading">
@@ -238,95 +378,173 @@ const ProjectCard = ({ project, onImageClick }) => {
           </dl>
         )}
 
-        {Array.isArray(services) && services.length > 0 && (
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {services.slice(0, 4).map((service, index) => (
-              <li
-                key={`${service}-${index}`}
-                className="bg-background px-2.5 py-1 text-xs text-body"
-              >
-                {service}
-              </li>
-            ))}
-          </ul>
+        {hasServices && (
+          <div className="mt-6 border-t border-border pt-5">
+            <h3 className="text-sm font-semibold text-heading">
+              Services provided
+            </h3>
+
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {services.map((service, index) => (
+                <li
+                  key={`${service}-${index}`}
+                  className="bg-background px-3 py-1.5 text-xs text-body"
+                >
+                  {service}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
-        {/* VIEW DETAILS */}
-        <Link
-          to={`/projects/${_id}`}
-          className="mt-6 inline-flex items-center justify-center gap-2 bg-primary px-5 py-3 text-sm font-semibold text-surface transition-colors hover:bg-footer"
-        >
-          View Project Details
-          <span aria-hidden="true">→</span>
-        </Link>
+        {/* ACTIONS */}
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link
+            to={`/projects/${_id}`}
+            className={`inline-flex items-center justify-center gap-2 bg-primary px-5 py-3 text-sm font-semibold text-surface transition-colors hover:bg-footer ${focusRing}`}
+          >
+            Open full project page
+          </Link>
 
+          <a
+            href={`mailto:tectoniceng@outlook.com?subject=${enquirySubject}`}
+            className={`inline-flex items-center justify-center gap-2 border border-primary px-5 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-surface ${focusRing}`}
+          >
+            <FaEnvelope className="size-4" aria-hidden="true" />
+            Enquire about this project
+          </a>
+        </div>
       </div>
-    </article>
-   </Link>
+    </div>
   );
 };
 
-
 // ==========================================
-// LOADING SKELETON
-// ==========================================
-
-const ProjectSkeleton = () => (
-  <div className="overflow-hidden border border-border bg-surface">
-    <div className="aspect-[4/3] animate-pulse bg-border" />
-
-    <div className="space-y-4 p-6">
-      <div className="h-5 w-3/4 animate-pulse bg-border" />
-      <div className="h-3 w-1/2 animate-pulse bg-border" />
-      <div className="h-16 animate-pulse bg-border" />
-      <div className="h-8 w-2/3 animate-pulse bg-border" />
-    </div>
-  </div>
-);
-
-// ==========================================
-// LIGHTBOX
+// PROJECT MODAL (animated popup shell)
 // ==========================================
 
-const Lightbox = ({ image, onClose }) => {
+const ProjectModal = ({
+  project,
+  position,
+  count,
+  onClose,
+  onPrev,
+  onNext,
+}) => {
+  const [visible, setVisible] = useState(false);
+  const closeTimer = useRef(null);
+
+  const titleId = "project-modal-title";
+
+  // Open: mount hidden, then flip to visible so the CSS transition runs.
+  // Also lock page scroll and give focus back to the card on unmount.
   useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
+    const previouslyFocused = document.activeElement;
+    const openTimer = setTimeout(() => setVisible(true), 20);
 
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKeyDown);
 
     return () => {
+      clearTimeout(openTimer);
+      clearTimeout(closeTimer.current);
       document.body.style.overflow = "";
-      window.removeEventListener("keydown", onKeyDown);
+      previouslyFocused?.focus?.();
     };
+  }, []);
+
+  // Close: play the exit animation first, then tell the parent to unmount.
+  const handleClose = useCallback(() => {
+    setVisible(false);
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(onClose, MODAL_ANIMATION_MS);
   }, [onClose]);
+
+  // Keyboard: Esc closes, arrows move between projects.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") handleClose();
+      if (event.key === "ArrowLeft" && onPrev) onPrev();
+      if (event.key === "ArrowRight" && onNext) onNext();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleClose, onPrev, onNext]);
+
+  const navButton = `flex size-10 cursor-pointer items-center justify-center border border-border text-primary transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent ${focusRing}`;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={image.alt}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-footer/95 p-4"
+      aria-labelledby={titleId}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
     >
-      <button
-        type="button"
-        autoFocus
-        onClick={onClose}
-        aria-label="Close image"
-        className={`absolute top-4 right-4 flex size-11 items-center justify-center bg-surface text-primary ${focusRing}`}
-      >
-        <FaTimes className="size-5" />
-      </button>
-
-      <img
-        src={image.src}
-        alt={image.alt}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[90vh] max-w-full object-contain"
+      {/* BACKDROP */}
+      <div
+        onClick={handleClose}
+        aria-hidden="true"
+        className={`absolute inset-0 bg-footer/80 backdrop-blur-sm transition-opacity duration-300 motion-reduce:transition-none ${
+          visible ? "opacity-100" : "opacity-0"
+        }`}
       />
+
+      {/* PANEL */}
+      <div
+        className={`relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden bg-surface shadow-2xl transition-all duration-300 ease-out motion-reduce:transition-none ${
+          visible
+            ? "translate-y-0 scale-100 opacity-100"
+            : "translate-y-8 scale-95 opacity-0"
+        }`}
+      >
+        {/* TOP BAR */}
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+          <p className="text-sm text-muted" aria-live="polite">
+            Project {position} of {count}
+          </p>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onPrev || undefined}
+              disabled={!onPrev}
+              aria-label="Previous project"
+              className={navButton}
+            >
+              <FaChevronLeft className="size-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onNext || undefined}
+              disabled={!onNext}
+              aria-label="Next project"
+              className={navButton}
+            >
+              <FaChevronRight className="size-3.5" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              autoFocus
+              onClick={handleClose}
+              aria-label="Close project details"
+              className={`flex size-10 cursor-pointer items-center justify-center bg-primary text-surface transition-colors hover:bg-footer ${focusRing}`}
+            >
+              <FaTimes className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* SCROLLABLE BODY — keyed so details re-animate when switching projects */}
+        <div className="overflow-y-auto">
+          <ProjectDetails
+            key={project._id}
+            project={project}
+            titleId={titleId}
+          />
+        </div>
+      </div>
     </div>
   );
 };
@@ -353,8 +571,9 @@ const Projects = () => {
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const [activeImage, setActiveImage] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
 
   // ========================================
   // DEBOUNCE SEARCH
@@ -451,7 +670,7 @@ const Projects = () => {
     fetchProjects();
 
     return () => controller.abort();
-  }, [category, debouncedQuery, page]);
+  }, [category, debouncedQuery, page, reloadKey]);
 
   // ========================================
   // FILTER HANDLERS
@@ -477,33 +696,34 @@ const Projects = () => {
     setProjects([]);
   };
 
-  // ========================================
-  // IMAGE GALLERY
-  // ========================================
-
-  const galleryImages = useMemo(() => {
-    return projects.flatMap((project) => {
-      const images = [
-        ...(project.coverImage ? [project.coverImage] : []),
-        ...(project.images || []),
-      ];
-
-      return images
-        .map((image) => ({
-          src: getImageUrl(image),
-          alt: project.name,
-        }))
-        .filter((image) => image.src);
-    });
-  }, [projects]);
+  const retry = () => {
+    setPage(1);
+    setProjects([]);
+    setReloadKey((previous) => previous + 1);
+  };
 
   // ========================================
-  // LIGHTBOX HANDLER
+  // POPUP HANDLERS
   // ========================================
 
-  const closeImage = useCallback(() => {
-    setActiveImage(null);
-  }, []);
+  const selectedIndex = projects.findIndex(
+    (project) => project._id === selectedId
+  );
+  const selectedProject =
+    selectedIndex >= 0 ? projects[selectedIndex] : null;
+
+  const openProject = useCallback((id) => setSelectedId(id), []);
+  const closeProject = useCallback(() => setSelectedId(null), []);
+
+  const showPrev =
+    selectedIndex > 0
+      ? () => setSelectedId(projects[selectedIndex - 1]._id)
+      : null;
+
+  const showNext =
+    selectedIndex >= 0 && selectedIndex < projects.length - 1
+      ? () => setSelectedId(projects[selectedIndex + 1]._id)
+      : null;
 
   // ========================================
   // LOAD MORE
@@ -575,7 +795,7 @@ const Projects = () => {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => changeCategory(item)}
-                    className={`border px-4 py-2 text-sm font-medium transition-colors ${focusRing} ${
+                    className={`cursor-pointer border px-4 py-2 text-sm font-medium transition-colors ${focusRing} ${
                       isActive
                         ? "border-primary bg-primary text-surface"
                         : "border-border bg-surface text-body hover:border-primary hover:text-primary"
@@ -629,7 +849,7 @@ const Projects = () => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className={`text-sm font-semibold text-primary hover:text-secondary ${focusRing}`}
+                className={`cursor-pointer text-sm font-semibold text-primary hover:text-secondary ${focusRing}`}
               >
                 Clear filters
               </button>
@@ -644,8 +864,8 @@ const Projects = () => {
 
               <button
                 type="button"
-                onClick={() => setPage(1)}
-                className="mt-3 text-sm font-semibold text-primary underline"
+                onClick={retry}
+                className="mt-3 cursor-pointer text-sm font-semibold text-primary underline"
               >
                 Try again
               </button>
@@ -655,22 +875,22 @@ const Projects = () => {
           {/* LOADING */}
 
           {loading && (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, index) => (
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, index) => (
                 <ProjectSkeleton key={index} />
               ))}
             </div>
           )}
 
-          {/* PROJECT GRID */}
+          {/* PROJECT GRID (compact — more projects per screen) */}
 
           {!loading && !error && projects.length > 0 && (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               {projects.map((project) => (
                 <ProjectCard
                   key={project._id}
                   project={project}
-                  onImageClick={setActiveImage}
+                  onOpen={openProject}
                 />
               ))}
             </div>
@@ -693,7 +913,7 @@ const Projects = () => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className={`mt-5 bg-primary px-5 py-3 text-sm font-semibold text-surface hover:bg-footer ${focusRing}`}
+                className={`mt-5 cursor-pointer bg-primary px-5 py-3 text-sm font-semibold text-surface hover:bg-footer ${focusRing}`}
               >
                 View all projects
               </button>
@@ -708,7 +928,7 @@ const Projects = () => {
                 type="button"
                 onClick={loadMore}
                 disabled={loadingMore}
-                className={`border border-primary px-8 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-surface disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                className={`cursor-pointer border border-primary px-8 py-3 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-surface disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
               >
                 {loadingMore
                   ? "Loading..."
@@ -719,41 +939,6 @@ const Projects = () => {
 
         </div>
       </section>
-
-      {/* ================================== */}
-      {/* DYNAMIC PROJECT GALLERY */}
-      {/* ================================== */}
-
-      {galleryImages.length > 0 && (
-        <section className="bg-surface py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <Title
-              title="PROJECT GALLERY"
-              subtitle="Explore our engineering work and completed structures."
-            />
-
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {galleryImages.map((image, index) => (
-                <li key={`${image.src}-${index}`}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveImage(image)}
-                    aria-label={`Enlarge project photo ${index + 1}`}
-                    className={`group block w-full overflow-hidden border border-border ${focusRing}`}
-                  >
-                    <img
-                      src={image.src}
-                      alt={image.alt}
-                      loading="lazy"
-                      className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
 
       {/* ================================== */}
       {/* CONTACT CTA */}
@@ -791,12 +976,16 @@ const Projects = () => {
         </div>
       </section>
 
-      {/* LIGHTBOX */}
+      {/* PROJECT DETAILS POPUP */}
 
-      {activeImage && (
-        <Lightbox
-          image={activeImage}
-          onClose={closeImage}
+      {selectedProject && (
+        <ProjectModal
+          project={selectedProject}
+          position={selectedIndex + 1}
+          count={projects.length}
+          onClose={closeProject}
+          onPrev={showPrev}
+          onNext={showNext}
         />
       )}
     </main>

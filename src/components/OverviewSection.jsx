@@ -1,7 +1,8 @@
-
+import { useEffect, useRef, useState } from "react";
 import Title from "./Title";
 import engineeringImage1 from "../assets/imagesForOverViewAndFacts/Engineers_Inspect_Steel_Framework.webp"
 import engineeringImage2 from "../assets/imagesForOverViewAndFacts/Engineers_Overseeing_High-Rise_Construction.webp"
+
 const facts = [
   { number: "2019", label: "Established", detail: "Our journey began" },
   { number: "08", label: "Team Members", detail: "Engineering professionals" },
@@ -60,6 +61,121 @@ const software = [
   "IDEA StatiCa",
 ];
 
+// ==========================================
+// ANIMATION HELPERS
+// ==========================================
+
+// True once the element has scrolled into view (fires only once).
+const useInView = (threshold = 0.2) => {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [threshold]);
+
+  return [ref, inView];
+};
+
+const hiddenState = {
+  up: "translate-y-6",
+  left: "-translate-x-8",
+  right: "translate-x-8",
+};
+
+// Fades and slides its children in when scrolled into view.
+const Reveal = ({ children, delay = 0, from = "up", className = "" }) => {
+  const [ref, inView] = useInView();
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`transition-all duration-700 ease-out motion-reduce:translate-x-0 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none ${
+        inView
+          ? "translate-x-0 translate-y-0 opacity-100"
+          : `${hiddenState[from]} opacity-0`
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+// Counts from 0 up to `to` when scrolled into view.
+const CountUp = ({ to, pad = 0, suffix = "" }) => {
+  const [ref, inView] = useInView(0.5);
+  const [value, setValue] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return;
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setValue(to);
+      return;
+    }
+
+    const start = performance.now();
+    const duration = 1400;
+    let frame;
+
+    const tick = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      setValue(Math.round(to * (1 - Math.pow(1 - progress, 3))));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [inView, to]);
+
+  return (
+    <span ref={ref}>
+      {String(value).padStart(pad, "0")}
+      {suffix}
+    </span>
+  );
+};
+
+// Animates the leading number of a text like "08", "20+" or "2 Continents".
+// Years (4 digits) and non-numeric text are shown as they are.
+const AnimatedNumber = ({ value }) => {
+  const match = /^(\d+)(.*)$/.exec(value);
+
+  if (!match || match[1].length > 3) return <>{value}</>;
+
+  return (
+    <CountUp
+      to={parseInt(match[1], 10)}
+      pad={match[1].length}
+      suffix={match[2]}
+    />
+  );
+};
+
+// ==========================================
+// OVERVIEW SECTION
+// ==========================================
+
 const OverviewSection = () => {
   return (
     <section
@@ -70,7 +186,7 @@ const OverviewSection = () => {
 
         {/* Company Overview */}
         <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
-          <div>
+          <Reveal from="left">
             <Title
               title="Engineering Excellence, Built on Trust"
               subtitle="A structural engineering consultancy delivering design, detailing and review for complex structures across India and Africa."
@@ -78,8 +194,8 @@ const OverviewSection = () => {
 
             <p className="leading-8 text-body">
               Tectonic Engineering Solution LLP is a structural engineering
-              consultancy based in Rajendra Place, New Delhi. Established in
-              2019 as a proprietary firm, it was formally restructured as an
+              consultancy based in Rajendra Place, New Delhi. <strong className="text-yellow-700">Established in
+              2019</strong> as a proprietary firm, it was formally restructured as an
               LLP in 2025.
             </p>
 
@@ -97,25 +213,28 @@ const OverviewSection = () => {
               </h3>
 
               <div className="flex flex-wrap gap-2">
-                {software.map((tool) => (
-                  <span
-                    key={tool}
-                    className="rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-body transition hover:border-secondary"
-                  >
-                    {tool}
-                  </span>
+                {software.map((tool, index) => (
+                  <Reveal key={tool} delay={200 + index * 80}>
+                    <span className="block rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium text-body transition hover:-translate-y-0.5 hover:border-secondary">
+                      {tool}
+                    </span>
+                  </Reveal>
                 ))}
               </div>
             </div>
-          </div>
+          </Reveal>
 
           {/* Two Project Images */}
-          <div className="relative pb-10 pl-4 sm:pl-10">
+          <Reveal
+            from="right"
+            delay={150}
+            className="relative pb-10 pl-4 sm:pl-10"
+          >
             <div className="overflow-hidden rounded-2xl shadow-xl">
               <img
                 src={engineeringImage1}
                 alt="Structural engineering project"
-                className="h-72 w-full object-cover sm:h-96"
+                className="h-72 w-full object-cover transition-transform duration-700 hover:scale-105 motion-reduce:transition-none sm:h-96"
                 loading="lazy"
               />
             </div>
@@ -124,7 +243,7 @@ const OverviewSection = () => {
               <img
                 src={engineeringImage2}
                 alt="Engineering detailing and construction"
-                className="h-40 w-full object-cover sm:h-52"
+                className="h-40 w-full object-cover transition-transform duration-700 hover:scale-105 motion-reduce:transition-none sm:h-52"
                 loading="lazy"
               />
             </div>
@@ -135,33 +254,30 @@ const OverviewSection = () => {
                 Established in New Delhi
               </p>
             </div>
-          </div>
+          </Reveal>
         </div>
 
         {/* Fast Facts */}
         <div className="mt-20 grid grid-cols-2 gap-4 lg:mt-24 lg:grid-cols-4">
-          {facts.map((fact) => (
-            <div
-              key={fact.label}
-              className="rounded-xl border border-border bg-surface p-5 transition duration-300 hover:-translate-y-1 hover:border-secondary/60 hover:shadow-lg sm:p-7"
-            >
-              <p className="text-2xl font-extrabold text-primary sm:text-3xl">
-                {fact.number}
-              </p>
+          {facts.map((fact, index) => (
+            <Reveal key={fact.label} delay={index * 100}>
+              <div className="h-full rounded-xl border border-border bg-surface p-5 transition duration-300 hover:-translate-y-1 hover:border-secondary/60 hover:shadow-lg sm:p-7">
+                <p className="text-2xl font-extrabold text-primary sm:text-3xl">
+                  <AnimatedNumber value={fact.number} />
+                </p>
 
-              <h3 className="mt-3 font-bold text-heading">
-                {fact.label}
-              </h3>
+                <h3 className="mt-3 font-bold text-heading">
+                  {fact.label}
+                </h3>
 
-              <p className="mt-2 text-sm leading-6 text-muted">
-                {fact.detail}
-              </p>
-            </div>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  {fact.detail}
+                </p>
+              </div>
+            </Reveal>
           ))}
         </div>
 
-    
-    
       </div>
     </section>
   );

@@ -14,9 +14,11 @@ import DropdownMenu from "./DropdownMenu";
 const NAV_LINKS = [
   { name: "Home", path: "/" },
   {
+    // FIX: removed `to: "/about/about-introduction"`.
+    // Clicking the "About Us" label now opens /about.
+    // Introduction and Our Team open only from the dropdown items.
     name: "About Us",
     path: "/about",
-    to: "/about/about-introduction",
     items: [
       { name: "Introduction", path: "/about/about-introduction" },
       { name: "Our Team", path: "/about/about-team" },
@@ -116,7 +118,7 @@ const Navbar = () => {
             <img
               src="/logo.png"
               alt="Tectonic Engineering"
-              className="h-auto w-32 object-contain sm:w-40 md:w-48 lg:w-52"
+              className="h-auto w-32 object-contain sm:w-40 md:w-50 lg:w-70"
             />
           </NavLink>
 
@@ -125,16 +127,18 @@ const Navbar = () => {
             {NAV_LINKS.map((link) =>
               link.items ? (
                 <DropdownMenu
-                  key={link.path}
+                  key={link.name}
                   label={link.name}
                   path={link.path}
-                  to={link.to}
+                  // FIX: label click goes to the parent page (/about),
+                  // not to the first dropdown item.
+                  to={link.path}
                   items={link.items}
                   mode="desktop"
                 />
               ) : (
                 <NavLink
-                  key={link.path}
+                  key={link.name}
                   to={link.path}
                   end={link.path === "/"}
                   className={({ isActive }) =>
@@ -174,7 +178,7 @@ const Navbar = () => {
               {NAV_LINKS.map((link) =>
                 link.items ? (
                   <DropdownMenu
-                    key={link.path}
+                    key={link.name}
                     label={link.name}
                     path={link.path}
                     items={link.items}
@@ -183,7 +187,7 @@ const Navbar = () => {
                   />
                 ) : (
                   <NavLink
-                    key={link.path}
+                    key={link.name}
                     to={link.path}
                     end={link.path === "/"}
                     onClick={closeMenu}
