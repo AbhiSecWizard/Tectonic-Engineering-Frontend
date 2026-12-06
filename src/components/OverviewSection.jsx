@@ -198,7 +198,6 @@ const OverviewSection = () => {
               2019</strong> as a proprietary firm, it was formally restructured as an
               LLP in 2025.
             </p>
-
             <p className="mt-4 leading-8 text-body">
               Our team delivers engineering solutions for buildings,
               industrial structures and infrastructure projects, as well as
@@ -206,12 +205,10 @@ const OverviewSection = () => {
               We combine technical expertise with modern design and detailing
               tools to support projects from design through fabrication.
             </p>
-
             <div className="mt-7">
               <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-heading">
                 Engineering Software
               </h3>
-
               <div className="flex flex-wrap gap-2">
                 {software.map((tool, index) => (
                   <Reveal key={tool} delay={200 + index * 80}>
@@ -223,7 +220,6 @@ const OverviewSection = () => {
               </div>
             </div>
           </Reveal>
-
           {/* Two Project Images */}
           <Reveal
             from="right"
