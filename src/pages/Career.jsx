@@ -595,60 +595,6 @@ const Career = () => {
         </div>
       </section>
 
-      <section className="bg-surface py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <Title
-            title="OUR TEAMS"
-            subtitle="Two divisions, each with its own roles and tools"
-          />
-
-          <div className="mt-12 grid gap-6 lg:grid-cols-2">
-            {divisions.map(({ id, name, lead, description, roles, tools }) => (
-              <article
-                key={id}
-                className="border border-border bg-background p-8"
-              >
-                <h3 className="text-xl font-semibold text-heading">{name}</h3>
-                <p className="mt-1 text-sm text-muted">{lead}</p>
-                <p className="mt-4 leading-relaxed text-body">{description}</p>
-
-                <p className="mt-6 text-sm font-semibold text-heading">
-                  Roles in this team
-                </p>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {roles.map((role) => (
-                    <li
-                      key={role}
-                      className="border border-border bg-surface px-3 py-1.5 text-sm text-body"
-                    >
-                      {role}
-                    </li>
-                  ))}
-                </ul>
-
-                <p className="mt-6 text-sm font-semibold text-heading">
-                  Tools you will use
-                </p>
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {tools.map((tool) => (
-                    <li
-                      key={tool}
-                      className="bg-primary/10 px-3 py-1.5 text-sm font-medium text-primary"
-                    >
-                      {tool}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-
-          <p className="mt-6 text-center text-sm text-muted">
-            Administrative staff support both divisions.
-          </p>
-        </div>
-      </section>
-
       <section className="bg-background py-16">
         <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
@@ -921,7 +867,7 @@ const Career = () => {
                     className={`bg-primary px-6 py-3 text-sm font-semibold text-surface hover:bg-footer disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
                   >
                     {submitting ? "Submitting..." : "Submit application"}
-                  </button>
+                  </button> 
                 </div>
               </form>
 

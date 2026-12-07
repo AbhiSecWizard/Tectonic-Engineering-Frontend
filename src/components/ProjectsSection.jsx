@@ -1,186 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { FaArrowRight, FaBuilding, FaMapMarkerAlt } from "react-icons/fa";
 import Title from "./Title";
 
-const SCOPE = "Structural connection design and fabrication detailing.";
-const STATUE_CLIENT = "Ram Sutar Fine Art Pvt. Ltd.";
+/* ---------- API (same config as Projects.jsx / ProjectDetails.jsx) ---------- */
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
+).replace(/\/$/, "");
 
-// Statues come first so they lead the default "All" view.
-const projects = [
-  {
-    id: "ambedkar-statue",
-    title: "Dr. Babasaheb Ambedkar Statue",
-    client: STATUE_CLIENT,
-    location: "Mumbai, Maharashtra",
-    detail: `351 ft statue. ${SCOPE}`,
-    status: "Ongoing",
-  },
-  {
-    id: "lachit-statue",
-    title: "Lachit Borphukan Statue",
-    client: STATUE_CLIENT,
-    location: "Jorhat, Assam",
-    detail: `125 ft statue. ${SCOPE}`,
-  },
-  {
-    id: "shivaji-statue",
-    title: "Chhatrapati Shivaji Maharaj Statue",
-    client: STATUE_CLIENT,
-    location: "Malvan, Maharashtra",
-    detail: `91 ft statue. ${SCOPE}`,
-  },
-  {
-    id: "ram-goa-statue",
-    title: "Lord Ram Statue",
-    client: STATUE_CLIENT,
-    location: "Goa",
-    detail: `77 ft statue. ${SCOPE}`,
-  },
-  {
-    id: "ram-bareilly-statue",
-    title: "Lord Ram Statue",
-    client: STATUE_CLIENT,
-    location: "Bareilly, Uttar Pradesh",
-    detail: `51 ft statue. ${SCOPE}`,
-  },
-  {
-    id: "technological-park",
-    title: "Technological Park",
-    client: "NOSI",
-    location: "Cape Verde, Africa",
-    detail:
-      "Five composite buildings of unique shape for a data centre, incubation centre and business centre.",
-  },
-  {
-    id: "iocl-rack",
-    title: "Refinery Pipe & Cable Rack",
-    client: "IOCL",
-    detail:
-      "Elevated pipe and cable rack, 35 m span trestle and drain crossing for an oil and gas refinery plant.",
-  },
-  {
-    id: "bhel-jamalpur",
-    title: "PEB Shed at Jamalpur",
-    client: "BHEL",
-    location: "Jamalpur",
-    detail: "PEB shed of 50 m × 120 m with a 25 m span.",
-  },
-  {
-    id: "bhel-kurja",
-    title: "Pipe Rack, Store & Substation",
-    client: "BHEL",
-    location: "Kurja",
-    detail:
-      "Pipe and cable rack, construction store at Kurja and a thermal power substation.",
-  },
-  {
-    id: "khurja-power",
-    title: "Khurja Super Thermal Power Project",
-    client: "THDCIL",
-    location: "Khurja",
-    detail: `${SCOPE} For the CWPH and RWPH units.`,
-  },
-  {
-    id: "pgcil-stores",
-    title: "GIS Substation Store Buildings",
-    client: "Power Grid Corporation of India Ltd.",
-    detail:
-      "PEB store buildings of 16 m × 41 m at GIS-Jaipur and 33 m × 13 m at GIS-Koteshwar.",
-  },
-  {
-    id: "lnt-store",
-    title: "Construction Store & Watch Towers",
-    client: "L&T",
-    detail: "A 29 m × 70 m construction store and 7.5 m high watch towers.",
-  },
-  {
-    id: "ne-railway-shed",
-    title: "Sick Line Shed",
-    client: "N.E. Railway",
-    detail: "Standard sick line shed of 55 m × 18 m.",
-  },
-  {
-    id: "ramnathpur-fob",
-    title: "Foot Over Bridge, Ramnathpur",
-    client: "RVNL",
-    location: "Ramnathpur Station",
-    detail: "FOB for the Bsb–Pryj doubling project.",
-  },
-  {
-    id: "lc-72-rob",
-    title: "ROB at LC No. 72",
-    client: "RVNL",
-    location: "Patna Sahib – Gulzarbagh",
-    detail: "Road over bridge for two-wheeler traffic.",
-  },
-  {
-    id: "assam-police-hq",
-    title: "Assam Police Headquarters",
-    client: "Assam PWD",
-    detail: "PEB structure, G+2+T.",
-  },
-  {
-    id: "assam-car-parking",
-    title: "Multilevel Car Parking",
-    client: "Assam PWD",
-    detail: "PEB structure, G+2+T.",
-  },
-  {
-    id: "radtech-office",
-    title: "Office Building",
-    client: "Radtech Buildcon Pvt. Ltd.",
-    detail: "RCC structure of 36,000 sq ft, 2B+G+6+T.",
-  },
-  {
-    id: "eligo-centre",
-    title: "Eligo Experience Centre",
-    client: "Wave Infratech",
-    detail: "Experience centre building.",
-  },
-  {
-    id: "bar-bending-yard",
-    title: "Bar Bending Yard",
-    client: "Wave Infratech",
-    detail: "State-of-the-art bar bending yard in a PEB shed.",
-  },
-  {
-    id: "narmada-nirvana",
-    title: "Narmada Nirvana Phase III",
-    client: "Melage Studio",
-    location: "Indore, Madhya Pradesh",
-    detail: "Villas.",
-  },
-  {
-    id: "platinum-greens",
-    title: "Platinum Greens",
-    client: "Melage Studio",
-    location: "Patna, Bihar",
-    detail: "High-end luxury apartments.",
-  },
-  {
-    id: "stp-tanks",
-    title: "STP & Water Tanks",
-    client: "Wave Infratech",
-    detail: "7.5 MLD STP-SBR basin with underground and overhead water tanks.",
-  },
-  {
-    id: "culvert-flue-stack",
-    title: "Culvert, ESS & DG Flue Stack",
-    client: "Wave Infratech",
-    detail: "Culvert, ESS and a 36 m DG flue stack.",
-  },
-  {
-    id: "club-community",
-    title: "Club, Community Center & Pool",
-    client: "Wave Infratech",
-    detail: "Club building, community center and swimming pool.",
-  },
-  {
-    id: "hoarding",
-    title: "Hoarding & Signage",
-    client: "Wave Infratech",
-    detail: "8 m × 6 m hoarding, 36 m tall, plus signage and unipole.",
-  },
-];
+const PROJECT_API = `${API_URL}/api/projects/website`;
+
+// How many projects the home slider loads.
+// 12 splits evenly into pages of 1, 2 and 3 cards, so no page is left half empty.
+const HOME_PROJECT_LIMIT = 12;
 
 /* ---------- Slider settings (change these to tune behaviour) ---------- */
 const TRANSITION_MS = 500; // slide animation time
@@ -192,7 +24,23 @@ const MAX_DOTS = 12; // more pages than this -> show "3 / 27" instead of dots
 //                 normal vertical wheel keeps scrolling the page
 const WHEEL_MODE = "all";
 
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary";
+
 /* ---------- Helpers ---------- */
+const getImageUrl = (image) => {
+  if (!image) return "";
+  return typeof image === "string" ? image : image.url || "";
+};
+
+const getLocation = (location) => {
+  if (!location) return "";
+  if (typeof location === "string") return location;
+  return [location.city, location.state, location.country]
+    .filter(Boolean)
+    .join(", ");
+};
+
 const getPerView = () => {
   if (typeof window === "undefined") return 3;
   if (window.innerWidth >= 1024) return 3;
@@ -245,31 +93,116 @@ const ArrowIcon = ({ direction }) => (
   </svg>
 );
 
-/* ---------- Card ---------- */
-const ProjectCard = ({
-  title,
-  client,
-  location,
-  detail,
-  status,
-}) => (
-  <article className="flex h-full flex-col border border-border bg-background p-6">
-    {status && (
-      <div className="mb-2">
-        <span className="bg-secondary px-2 py-0.5 text-xs font-semibold text-footer">
-          {status}
+/* ---------- Card image (falls back to an icon if missing or broken) ---------- */
+const CardImage = ({ src, alt }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-surface text-primary/30">
+        <FaBuilding className="size-12" aria-hidden="true" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      draggable={false}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"
+    />
+  );
+};
+
+/* ---------- Card (links to the project's detail page) ---------- */
+const ProjectCard = ({ project, focusable = true }) => {
+  const { _id, name, category, status, structureType, description, location, coverImage } =
+    project;
+
+  const projectLocation = getLocation(location);
+
+  return (
+    <Link
+      to={`/projects/${_id}`}
+      tabIndex={focusable ? undefined : -1}
+      draggable={false}
+      className={`group flex h-full flex-col overflow-hidden border border-border bg-background transition-colors hover:border-primary ${focusRing}`}
+    >
+      {/* IMAGE */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface">
+        <CardImage src={getImageUrl(coverImage)} alt="" />
+
+        {category && (
+          <span className="absolute top-2 left-2 max-w-[70%] truncate bg-surface px-2 py-1 text-xs font-semibold text-primary">
+            {category}
+          </span>
+        )}
+
+        {status && (
+          <span className="absolute top-2 right-2 bg-secondary px-2 py-1 text-xs font-semibold text-footer">
+            {status}
+          </span>
+        )}
+      </div>
+
+      {/* CONTENT */}
+      <div className="flex flex-1 flex-col p-6">
+        <h3 className="line-clamp-2 text-lg font-semibold text-heading">
+          {name}
+        </h3>
+
+        {structureType && (
+          <p className="mt-1 text-sm font-semibold text-secondary">
+            {structureType}
+          </p>
+        )}
+
+        {projectLocation && (
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
+            <FaMapMarkerAlt
+              className="size-3 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span className="truncate">{projectLocation}</span>
+          </p>
+        )}
+
+        {description && (
+          <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-body">
+            {description}
+          </p>
+        )}
+
+        <span className="mt-auto inline-flex items-center gap-2 pt-5 text-sm font-semibold text-primary transition-colors group-hover:text-secondary">
+          View project
+          <FaArrowRight
+            className="size-3.5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+            aria-hidden="true"
+          />
         </span>
       </div>
-    )}
+    </Link>
+  );
+};
 
-    <h3 className="mt-4 text-lg font-semibold text-heading">{title}</h3>
-    {location && <p className="mt-1 text-sm text-muted">{location}</p>}
-    <p className="mt-3 text-sm leading-relaxed text-body">{detail}</p>
-
-    <p className="mt-auto pt-5 text-sm text-muted">
-      Client: <span className="font-medium text-body">{client}</span>
-    </p>
-  </article>
+/* ---------- Loading placeholder ---------- */
+const CardSkeleton = () => (
+  <div className="border border-border bg-background">
+    <div className="aspect-[16/10] animate-pulse bg-border" />
+    <div className="space-y-3 p-6">
+      <div className="h-5 w-3/4 animate-pulse bg-border" />
+      <div className="h-3 w-1/2 animate-pulse bg-border" />
+      <div className="h-3 w-full animate-pulse bg-border" />
+      <div className="h-3 w-5/6 animate-pulse bg-border" />
+    </div>
+  </div>
 );
 
 /* ---------- Infinite slider ---------- */
@@ -289,6 +222,8 @@ const Slider = ({ items, perView }) => {
 
   const viewportRef = useRef(null);
   const drag = useRef({ active: false, dragging: false, id: null, startX: 0, dx: 0 });
+  // After a drag, the browser still fires a click. This stops it from opening a card.
+  const suppressClick = useRef(false);
 
   const isSettled = (value) => value >= 0 && value < total;
 
@@ -409,6 +344,12 @@ const Slider = ({ items, perView }) => {
     d.active = false;
     if (!d.dragging) return;
 
+    // A real drag happened: ignore the click that follows it.
+    suppressClick.current = true;
+    setTimeout(() => {
+      suppressClick.current = false;
+    }, 0);
+
     const width = viewportRef.current ? viewportRef.current.offsetWidth : 0;
     const threshold = Math.max(50, width * 0.12);
     const dx = d.dx;
@@ -422,6 +363,13 @@ const Slider = ({ items, perView }) => {
 
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const onClickCapture = (event) => {
+    if (suppressClick.current) {
+      event.preventDefault();
+      event.stopPropagation();
     }
   };
 
@@ -441,7 +389,7 @@ const Slider = ({ items, perView }) => {
     return (
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((project) => (
-          <ProjectCard key={project.id} {...project} />
+          <ProjectCard key={project._id} project={project} />
         ))}
       </div>
     );
@@ -468,6 +416,7 @@ const Slider = ({ items, perView }) => {
         onPointerMove={onPointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
+        onClickCapture={onClickCapture}
         onDragStart={(event) => event.preventDefault()}
         style={{
           touchAction: "pan-y",
@@ -491,6 +440,10 @@ const Slider = ({ items, perView }) => {
         >
           {track.map((group, index) => {
             const isClone = index === 0 || index === track.length - 1;
+            // Only the visible page is reachable with Tab, so focus never
+            // jumps into an off-screen card and scrolls the slider sideways.
+            const isVisiblePage = !isClone && index - 1 === activePage;
+
             return (
               <div
                 key={isClone ? `clone-${index}` : `page-${index - 1}`}
@@ -502,11 +455,11 @@ const Slider = ({ items, perView }) => {
               >
                 {group.map((project) => (
                   <div
-                    key={project.id}
+                    key={project._id}
                     className="h-full"
                     style={{ paddingLeft: half, paddingRight: half }}
                   >
-                    <ProjectCard {...project} />
+                    <ProjectCard project={project} focusable={isVisiblePage} />
                   </div>
                 ))}
               </div>
@@ -576,6 +529,61 @@ const Slider = ({ items, perView }) => {
 const ProjectsSection = () => {
   const perView = usePerView();
 
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // GET /api/projects/website?page=1&limit=12
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const loadProjects = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const params = new URLSearchParams({
+          page: "1",
+          limit: String(HOME_PROJECT_LIMIT),
+        });
+
+        const response = await fetch(`${PROJECT_API}?${params.toString()}`, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load projects.");
+        }
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.message || "Something went wrong.");
+        }
+
+        const list = Array.isArray(result.data) ? result.data : [];
+        // A card without an _id would link to a broken page, so skip it.
+        setProjects(list.filter((item) => item && item._id));
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Home Projects Error:", err);
+          setError(err.message || "Failed to load projects.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProjects();
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
   return (
     <section className="bg-surface py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -584,11 +592,57 @@ const ProjectsSection = () => {
           subtitle="A diverse portfolio of complex structures delivered across India and Africa"
         />
 
-        <Slider
-          key={perView}
-          items={projects}
-          perView={perView}
-        />
+        {/* LOADING */}
+        {loading && (
+          <div
+            className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            aria-busy="true"
+          >
+            {Array.from({ length: perView }).map((_, index) => (
+              <CardSkeleton key={index} />
+            ))}
+          </div>
+        )}
+
+        {/* ERROR */}
+        {!loading && error && (
+          <div className="mt-10 border border-border bg-background p-8 text-center">
+            <p className="text-sm text-body">{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadKey((previous) => previous + 1)}
+              className={`mt-4 cursor-pointer text-sm font-semibold text-primary underline ${focusRing}`}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {/* EMPTY */}
+        {!loading && !error && projects.length === 0 && (
+          <div className="mt-10 border border-border bg-background p-8 text-center">
+            <p className="text-sm text-muted">
+              No projects have been published yet.
+            </p>
+          </div>
+        )}
+
+        {/* SLIDER + LINK TO ALL PROJECTS */}
+        {!loading && !error && projects.length > 0 && (
+          <>
+            <Slider key={perView} items={projects} perView={perView} />
+
+            <div className="mt-10 text-center">
+              <Link
+                to="/projects"
+                className={`inline-flex items-center gap-2 bg-primary px-6 py-3 text-sm font-semibold text-surface transition-colors hover:bg-footer ${focusRing}`}
+              >
+                View all projects
+                <FaArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );

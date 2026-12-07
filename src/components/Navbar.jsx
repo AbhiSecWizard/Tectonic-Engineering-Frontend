@@ -10,6 +10,7 @@ import {
   FaTimes,
 } from "react-icons/fa";
 import DropdownMenu from "./DropdownMenu";
+import { services, servicePath } from "../data/servicesData";
 
 const NAV_LINKS = [
   { name: "Home", path: "/" },
@@ -25,13 +26,13 @@ const NAV_LINKS = [
     ],
   },
   {
+    // Label opens /services (all 7 services); the dropdown links to each one.
     name: "Services",
-    items: [
-      { name: "Structural Design & Drafting", path: "/service/structural-steel-detailing"  },
-      { name: "Peer Review & Value Engineering", path:"/service/peer-review-value-engineering"},
-      { name: "Structural Audit & Repair", path: "/service/structural-audit-repair" },
-      { name: "Structural Steel Detailing", path: "/service/structural-steel-detailing" },
-    ],
+    path: "/services",
+    items: services.map((service) => ({
+      name: service.name,
+      path: servicePath(service),
+    })),
   },
   { name: "Projects", path: "/projects" },
   { name: "Sectors", path: "/sectors" },

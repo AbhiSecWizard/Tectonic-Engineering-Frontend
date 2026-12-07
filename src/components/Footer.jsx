@@ -6,26 +6,7 @@ import {
   FaGlobe,
   FaClock,
 } from "react-icons/fa";
-
-// Services
-const services = [
-  {
-    name: "Structural Design & Drafting",
-    path: "/service/structural-designing-drafting",
-  },
-  {
-    name: "Peer Review & Value Engineering",
-    path: "/service/peer-review-value-engineering",
-  },
-  {
-    name: "Structural Audit & Repair",
-    path: "/service/structural-audit-repair",
-  },
-  {
-    name: "Structural Steel Detailing",
-    path: "/service/structural-steel-detailing",
-  },
-];
+import { services, servicePath } from "../data/servicesData";
 
 // Contact Information
 const contacts = [
@@ -98,9 +79,9 @@ const Footer = () => {
 
             <ul className="space-y-3 text-sm text-surface/80">
               {services.map((service) => (
-                <li key={service.path}>
+                <li key={service.slug}>
                   <Link
-                    to={service.path}
+                    to={servicePath(service)}
                     className="transition-colors duration-200 hover:text-secondary"
                   >
                     {service.name}
